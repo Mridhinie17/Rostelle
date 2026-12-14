@@ -1,0 +1,45 @@
+{
+  "name": "rostelle",
+  "version": "1.0.0",
+  "description": "Constraint-based D2C roster management",
+  "scripts": {
+    "test": "tsx --test --test-force-exit tests/*.test.ts",
+    "build": "tsc && vite build",
+    "migrate": "tsx --env-file-if-exists=.env server/setup.ts",
+    "seed": "npm run migrate -- seed",
+    "dev": "tsx --env-file-if-exists=.env server/dev.ts",
+    "smoke": "tsx tests/browser.ts",
+    "start": "tsx --env-file-if-exists=.env server/start.ts",
+    "mobile": "tsx tests/mobile.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.9",
+    "lucide-react": "^1.91.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3"
+  },
+  "private": true
+}
