@@ -1,12 +1,5 @@
 import { useState } from "react";
-import {
-  ArrowRight,
-  BriefcaseBusiness,
-  Users,
-  UserRound,
-  Eye,
-  EyeOff,
-} from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 export function Brand() {
   return <div className="logo">Rostelle</div>;
 }
@@ -86,14 +79,35 @@ export function Landscape() {
 }
 export function Login({
   login,
+  register,
+  onError,
   busy,
 }: {
   login: (id: string, password: string) => void;
+  register: (data: {
+    id: string;
+    password: string;
+    role: "Manager" | "Employee";
+    name?: string;
+  }) => void;
+  onError: (message: string) => void;
   busy: boolean;
 }) {
-  const [id, set] = useState("manager"),
-    [pass, password] = useState("RostelleDemo!"),
-    [show, toggle] = useState(false);
+  const [mode, setMode] = useState<"login" | "register">("login"),
+    [id, setId] = useState(""),
+    [pass, setPass] = useState(""),
+    [confirm, setConfirm] = useState(""),
+    [name, setName] = useState(""),
+    [role, setRole] = useState<"Manager" | "Employee">("Manager"),
+    [show, setShow] = useState(false);
+
+  function switchMode(next: "login" | "register") {
+    setMode(next);
+    setPass("");
+    setConfirm("");
+    onError("");
+  }
+
   return (
     <main className="welcome">
       <div className="split">
@@ -106,76 +120,143 @@ export function Login({
           className="signin"
           onSubmit={(e) => {
             e.preventDefault();
-            login(id, pass);
+            if (mode === "login") {
+              login(id.trim(), pass);
+              return;
+            }
+            if (pass !== confirm) {
+              onError("Passwords do not match");
+              return;
+            }
+            register({
+              id: id.trim(),
+              password: pass,
+              role,
+              ...(role === "Employee" ? { name: name.trim() } : {}),
+            });
           }}
         >
           <div className="kicker">Workspace access</div>
-          <h1>Welcome back</h1>
-          <p>Choose a demo role or enter your credentials.</p>
-          <div className="roles">
-            {[BriefcaseBusiness, Users, UserRound].map((Icon, i) => {
-              const value = ["manager", "lead1", "employee"][i];
-              return (
-                <button
-                  type="button"
-                  key={i}
-                  className={
-                    (i === 1 ? id.startsWith("lead") : id === value)
-                      ? "selected"
-                      : ""
+          <h1>{mode === "login" ? "Welcome back" : "New registration"}</h1>
+          <p>
+            {mode === "login"
+              ? "Sign in with your workspace credentials."
+              : "Create a new account to save in the workspace."}
+          </p>
+          {mode === "register" && (
+            <>
+              <label>
+                Role
+                <select
+                  value={role}
+                  onChange={(e) =>
+                    setRole(e.target.value as "Manager" | "Employee")
                   }
-                  onClick={() => {
-                    set(value);
-                    password("RostelleDemo!");
-                  }}
                 >
-                  <Icon size={20} />
-                  {["Manager", "Pod lead", "Employee"][i]}
-                </button>
-              );
-            })}
-          </div>
+                  <option value="Manager">Manager</option>
+                  <option value="Employee">Employee</option>
+                </select>
+              </label>
+              {role === "Employee" && (
+                <label>
+                  Full name
+                  <input
+                    required
+                    autoComplete="name"
+                    placeholder="Enter your full name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </label>
+              )}
+            </>
+          )}
           <label>
             Username
             <input
-              list="accounts"
               autoComplete="username"
               required
+              placeholder={
+                mode === "login" ? "Enter your username" : "Choose a username"
+              }
+              pattern={
+                mode === "register" ? "[a-zA-Z0-9._-]{2,40}" : undefined
+              }
+              title={
+                mode === "register"
+                  ? "2–40 characters: letters, numbers, ., _, or -"
+                  : undefined
+              }
               value={id}
-              onChange={(e) => set(e.target.value)}
+              onChange={(e) => setId(e.target.value)}
             />
           </label>
-          <datalist id="accounts">
-            {["manager", "lead1", "lead2", "lead3", "lead4", "employee"].map(
-              (x) => (
-                <option key={x}>{x}</option>
-              ),
-            )}
-          </datalist>
           <label>
             Password
             <div className="pwd">
               <input
                 required
-                autoComplete="current-password"
+                minLength={mode === "register" ? 6 : undefined}
+                autoComplete={
+                  mode === "login" ? "current-password" : "new-password"
+                }
+                placeholder={
+                  mode === "login"
+                    ? "Enter your password"
+                    : "At least 6 characters"
+                }
                 type={show ? "text" : "password"}
                 value={pass}
-                onChange={(e) => password(e.target.value)}
+                onChange={(e) => setPass(e.target.value)}
               />
               <button
                 type="button"
                 aria-label="Show password"
-                onClick={() => toggle(!show)}
+                onClick={() => setShow(!show)}
               >
                 {show ? <EyeOff /> : <Eye />}
               </button>
             </div>
           </label>
+          {mode === "register" && (
+            <label>
+              Confirm password
+              <input
+                required
+                minLength={6}
+                autoComplete="new-password"
+                placeholder="Re-enter your password"
+                type={show ? "text" : "password"}
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+              />
+            </label>
+          )}
           <button disabled={busy} className="gold">
-            {busy ? "Signing in…" : "Sign in"}
+            {busy
+              ? mode === "login"
+                ? "Signing in…"
+                : "Creating account…"
+              : mode === "login"
+                ? "Sign in"
+                : "Create account"}
             <ArrowRight />
           </button>
-          <small>Shared demo workspace · Fictional data only</small>
+          <div className="authSwitch">
+            <span>
+              {mode === "login"
+                ? "New to this workspace?"
+                : "Already have an account?"}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                switchMode(mode === "login" ? "register" : "login")
+              }
+            >
+              {mode === "login" ? "New registration" : "Sign in"}
+            </button>
+          </div>
         </form>
       </div>
     </main>

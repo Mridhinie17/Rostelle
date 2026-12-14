@@ -216,7 +216,8 @@ label select,
   border: none;
   background: transparent;
 }
-.signin input {
+.signin input,
+.signin select {
   padding: 13px;
 }
 .signin .gold {
@@ -226,6 +227,25 @@ label select,
 }
 .signin small {
   text-align: center;
+}
+.authSwitch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.authSwitch button {
+  background: none;
+  border: none;
+  padding: 4px 6px;
+  color: var(--gold);
+  font-weight: 600;
+}
+.authSwitch button:hover {
+  background: none;
+  text-decoration: underline;
 }
 .mobile {
   display: none;
@@ -1062,7 +1082,8 @@ footer {
   }
   dialog input,
   dialog select,
-  .signin input {
+  .signin input,
+  .signin select {
     font-size: 16px;
   }
   dialog footer {

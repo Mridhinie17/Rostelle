@@ -156,9 +156,16 @@ function App() {
         {notice}
         <Login
           busy={busy}
+          onError={say}
           login={(id, password) =>
             run(async () => {
               await api("login", { id, password });
+              receive(await api("state?" + url));
+            })
+          }
+          register={(payload) =>
+            run(async () => {
+              await api("register", payload);
               receive(await api("state?" + url));
             })
           }

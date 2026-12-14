@@ -98,7 +98,40 @@ test("Embedded PostgreSQL, real Fastify sessions, workflow and concurrency", asy
     cell: { status: "L", jobs: [], locked: true },
   });
   assert(data.plan.grid["e02026-07-02"].locked);
+  await call("register", {
+    id: "newmgr",
+    password: "NewPassword1!",
+    role: "Manager",
+  });
+  let regState = await call("state");
+  assert.equal(regState.user.id, "newmgr");
+  assert.equal(regState.user.role, "Manager");
+  await call("logout", {});
+  await call("login", { id: "newmgr", password: "NewPassword1!" });
+  regState = await call("state");
+  assert.equal(regState.user.id, "newmgr");
+  await call(
+    "register",
+    { id: "NewMgr", password: "NewPassword1!", role: "Manager" },
+    409,
+  );
+  await call("register", {
+    id: "priya.nair",
+    password: "NewPassword2!",
+    role: "Employee",
+    name: "Priya Nair",
+  });
+  let empReg = await call("state");
+  assert.equal(empReg.user.id, "priya.nair");
+  assert.equal(empReg.user.role, "Employee");
+  assert.equal(empReg.people[0].name, "Priya Nair");
+  await call("logout", {});
+  await call("login", { id: "priya.nair", password: "NewPassword2!" });
+  empReg = await call("state");
+  assert.equal(empReg.people[0].name, "Priya Nair");
+  await call("login", { id: "newmgr", password: "NewPassword1!" });
   await apply("reset", { confirm: "RESET" });
   assert.equal((await load(db)).plans.length, 0);
+  await call("login", { id: "newmgr", password: "NewPassword1!" });
   await api.close();
 });

@@ -1,12 +1,12 @@
 import Fastify from "fastify";
 import cookie from "@fastify/cookie";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { adjacent, dates } from "../core/model.ts";
+import { adjacent, dates, schemas } from "../core/model.ts";
 import { recommend } from "../core/engine.ts";
 import { connect, load, save, type User } from "./db.ts";
-import { matches, digest } from "./auth.ts";
+import { matches, digest, hashPassword } from "./auth.ts";
 import { act, check, view, month } from "./service.ts";
 export function app(db: Awaited<ReturnType<typeof connect>>) {
   const api = Fastify({ bodyLimit: 64000 });
@@ -44,6 +44,22 @@ export function app(db: Awaited<ReturnType<typeof connect>>) {
         403,
       );
     const token = digest(req.cookies.rostelle ?? "");
+    async function issueSession(
+      tx: Pick<typeof db, "execute">,
+      accountId: string,
+    ) {
+      const key = randomBytes(32).toString("hex");
+      await tx.execute(
+        sql`insert into sessions values(${digest(key)},${accountId},now()+interval '12 hours')`,
+      );
+      res.setCookie("rostelle", key, {
+        httpOnly: true,
+        secure: !!process.env.VERCEL,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 43200,
+      });
+    }
     if (post && path === "login") {
       const row = (
         await db.execute(
@@ -55,16 +71,81 @@ export function app(db: Awaited<ReturnType<typeof connect>>) {
         "Invalid login",
         401,
       );
-      const key = randomBytes(32).toString("hex");
-      await db.execute(
-        sql`insert into sessions values(${digest(key)},${row.id},now()+interval '12 hours')`,
-      );
-      res.setCookie("rostelle", key, {
-        httpOnly: true,
-        secure: !!process.env.VERCEL,
-        sameSite: "lax",
-        path: "/",
-        maxAge: 43200,
+      await issueSession(db, row.id);
+      return { ok: true };
+    }
+    if (post && path === "register") {
+      const input = z
+        .object({
+          id: z
+            .string()
+            .trim()
+            .regex(
+              /^[a-zA-Z0-9._-]{2,40}$/,
+              "Username must be 2–40 characters (letters, numbers, ., _, -)",
+            ),
+          password: z
+            .string()
+            .min(6, "Password must be at least 6 characters")
+            .max(80),
+          role: z.enum(["Manager", "Employee"]).default("Manager"),
+          name: z.string().trim().max(80).optional(),
+        })
+        .parse(b);
+      if (input.role === "Employee")
+        check(input.name && input.name.length > 0, "Full name is required");
+      const hashed = hashPassword(input.password);
+      await db.transaction(async (tx) => {
+        const existingUser = (
+          await tx.execute(
+            sql`select 1 from users where lower(id)=lower(${input.id}) limit 1`,
+          )
+        ).rows[0];
+        const existingCode = (
+          await tx.execute(
+            sql`select 1 from people where lower(data->>'code')=lower(${input.id}) limit 1`,
+          )
+        ).rows[0];
+        check(!existingUser && !existingCode, "Username already exists", 409);
+
+        let personId: string | null = null;
+        if (input.role === "Employee") {
+          const ws = (
+            await tx.execute(sql`select id from workspace for update`)
+          ).rows[0];
+          check(ws, "Workspace is not initialized", 400);
+          const pod = (
+            await tx.execute(sql`select id from pods order by id limit 1`)
+          ).rows[0] as { id: string } | undefined;
+          check(
+            pod,
+            "No pods available yet. Register as Manager first.",
+            400,
+          );
+          personId = randomUUID();
+          const code = "EMP-" + randomBytes(3).toString("hex").toUpperCase();
+          const person = schemas.people.parse({
+            id: personId,
+            name: input.name,
+            code,
+            pod: pod.id,
+            active: true,
+            days: [0, 1, 2, 3, 4, 5, 6],
+            preferred: [0],
+            rest: 1,
+            shifts: ["Day", "Late"],
+          });
+          await tx.execute(
+            sql`insert into people (id, data) values (${personId}, ${JSON.stringify(person)}::jsonb)`,
+          );
+          await tx.execute(sql`update workspace set revision = revision + 1`);
+        }
+
+        await tx.execute(
+          sql`insert into users (id, password, role, person) values (${input.id}, ${hashed}, ${input.role}, ${personId})`,
+        );
+
+        await issueSession(tx, input.id);
       });
       return { ok: true };
     }
@@ -144,7 +225,9 @@ export function app(db: Awaited<ReturnType<typeof connect>>) {
       act(s, u, m, b);
       if (path === "apply") {
         if (b.action === "reset")
-          await tx.execute(sql`delete from users where length(id)=36`);
+          await tx.execute(
+            sql`delete from users where length(id)=36 or (person is not null and length(person)=36)`,
+          );
         if (b.action === "delete" && b.table === "people")
           await tx.execute(
             sql`delete from users where id not in ('employee','lead1','lead2','lead3','lead4') and person=${b.record.id}`,

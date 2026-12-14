@@ -28,6 +28,8 @@ try {
   await p.goto(app);
   await shot("phone-login");
   await fits();
+  await p.getByLabel("Username").fill("manager");
+  await p.getByLabel("Password", { exact: true }).fill("RostelleDemo!");
   await tap("Sign in");
   await p.locator(".phoneNav").waitFor();
   if (
@@ -79,7 +81,8 @@ try {
   await tap("Close");
   await tap("Profile");
   await tap("Sign out");
-  await tap("Employee");
+  await p.getByLabel("Username").fill("employee");
+  await p.getByLabel("Password", { exact: true }).fill("RostelleDemo!");
   await tap("Sign in");
   await tap("Changes");
   await tap("Request absence");
@@ -90,7 +93,8 @@ try {
   await p.getByText("Pending", { exact: true }).first().waitFor();
   await tap("Profile");
   await tap("Sign out");
-  await tap("Pod lead");
+  await p.getByLabel("Username").fill("lead1");
+  await p.getByLabel("Password", { exact: true }).fill("RostelleDemo!");
   await tap("Sign in");
   await p.locator(".duty").first().waitFor();
   assert.equal(await p.locator(".duty").count(), 8);

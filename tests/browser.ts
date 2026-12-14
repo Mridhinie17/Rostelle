@@ -25,6 +25,8 @@ try {
   };
   await p.waitForTimeout(900);
   await shot("login");
+  await p.getByLabel("Username").fill("manager");
+  await p.getByLabel("Password", { exact: true }).fill("RostelleDemo!");
   await click("Sign in");
   await click("Settings");
   p.once("dialog", (d) => d.accept("RESET"));
